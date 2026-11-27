@@ -29,6 +29,12 @@
         "windwalker/core": "dev-master",
         "friendsofphp/php-cs-fixer": "^3.95"
     },
+    "scripts": {
+        "cs-check": "bin/cs-fixer.php check --diff",
+        "cs-fix": "bin/cs-fixer.php fix",
+        "prepare-hooks": "git config core.hooksPath .githooks",
+        "remove-hooks": "git config --local --unset core.hooksPath"
+    },
     "extra": {
         "windwalker":{
             "packages": [
