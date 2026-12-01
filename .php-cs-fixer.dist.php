@@ -11,18 +11,21 @@ if (!file_exists($rules)) {
     $rules = __DIR__ . '/vendor/windwalker/core/.php-cs-fixer.rules.php';
 }
 
+$directories = array_filter(
+    [
+        __DIR__ . '/bin',
+        __DIR__ . '/etc',
+        __DIR__ . '/resources',
+        __DIR__ . '/routes',
+        __DIR__ . '/src',
+        __DIR__ . '/tests',
+        __DIR__ . '/views',
+    ],
+    'is_dir'
+);
+
 $finder = Finder::create()
-    ->in(
-        [
-            __DIR__ . '/bin',
-            __DIR__ . '/etc',
-            __DIR__ . '/resources',
-            __DIR__ . '/routes',
-            __DIR__ . '/src',
-            __DIR__ . '/tests',
-            __DIR__ . '/views',
-        ]
-    )
+    ->in($directories)
     ->exclude(
         [
             'tmp',

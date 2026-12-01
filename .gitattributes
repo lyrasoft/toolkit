@@ -7,3 +7,7 @@
 /package.json export-ignore
 /phpunit.travis.xml export-ignore
 /phpunit.xml.dist export-ignore
+/.githooks export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/bin/autoload.app.php export-ignore
+/bin/cs-fixer.php export-ignore
