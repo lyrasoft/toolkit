@@ -52,15 +52,22 @@ class BaseConvert
         $length = strlen($this->seed);
         $r = $from->mod($length)->toInt();
         $res = $this->seed[$r];
-        $q = $from->dividedBy($length, RoundingMode::FLOOR);
+        $q = $from->dividedBy($length, static::getRoundingFloor());
 
         while (!$q->isEqualTo(0)) {
             $r = $q->mod($length)->toInt();
-            $q = $q->dividedBy($length, RoundingMode::FLOOR);
+            $q = $q->dividedBy($length, static::getRoundingFloor());
             $res = $this->seed[$r] . $res;
         }
 
         return $res;
+    }
+
+    protected static function getRoundingFloor(): RoundingMode
+    {
+        return defined(RoundingMode::class . '::Floor')
+            ? RoundingMode::Floor
+            : RoundingMode::FLOOR;
     }
 
     public function to10(string $number): BigInteger
