@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Asika\SimpleConsole;
 
 /**
@@ -21,14 +23,14 @@ class Console
      *
      * @var  array
      */
-    protected $args = array();
+    protected $args = [];
 
     /**
      * Property options.
      *
      * @var  array
      */
-    protected $options = array();
+    protected $options = [];
 
     /**
      * Property help.
@@ -42,22 +44,22 @@ class Console
      *
      * @var  array
      */
-    protected $helpOptions = array('h', 'help');
+    protected $helpOptions = ['h', 'help'];
 
     /**
      * Property booleanMapping.
      *
      * @var  array
      */
-    protected $booleanMapping = array(
-        0 => array('n', 'no', 'false', 0, '0', true),
-        1 => array('y', 'yes', 'true', 1, '1', false, null)
-    );
+    protected $booleanMapping = [
+        0 => ['n', 'no', 'false', 0, '0', true],
+        1 => ['y', 'yes', 'true', 1, '1', false, null]
+    ];
 
     /**
      * CliInput constructor.
      *
-     * @param array $argv
+     * @param  array  $argv
      */
     public function __construct($argv = null)
     {
@@ -132,7 +134,7 @@ class Console
     /**
      * delegate
      *
-     * @param string $method
+     * @param  string  $method
      *
      * @return  mixed
      */
@@ -141,11 +143,11 @@ class Console
         $args = func_get_args();
         array_shift($args);
 
-        if (!is_callable(array($this, $method))) {
+        if (!is_callable([$this, $method])) {
             throw new \LogicException(sprintf('Method: %s not found', $method));
         }
 
-        return call_user_func_array(array($this, $method), $args);
+        return call_user_func_array([$this, $method], $args);
     }
 
     /**
@@ -161,7 +163,7 @@ class Console
     /**
      * handleException
      *
-     * @param \Exception|\Throwable $e
+     * @param  \Exception|\Throwable  $e
      *
      * @return  int
      */
@@ -190,8 +192,8 @@ class Console
     /**
      * getArgument
      *
-     * @param int   $offset
-     * @param mixed $default
+     * @param  int    $offset
+     * @param  mixed  $default
      *
      * @return  mixed|null
      */
@@ -207,8 +209,8 @@ class Console
     /**
      * setArgument
      *
-     * @param int   $offset
-     * @param mixed $value
+     * @param  int    $offset
+     * @param  mixed  $value
      *
      * @return  static
      */
@@ -222,8 +224,8 @@ class Console
     /**
      * getOption
      *
-     * @param string|array $name
-     * @param mixed        $default
+     * @param  string|array  $name
+     * @param  mixed         $default
      *
      * @return  mixed|null
      */
@@ -243,8 +245,8 @@ class Console
     /**
      * setOption
      *
-     * @param string|array $name
-     * @param mixed        $value
+     * @param  string|array  $name
+     * @param  mixed         $value
      *
      * @return  static
      */
@@ -262,8 +264,8 @@ class Console
     /**
      * out
      *
-     * @param   string  $text
-     * @param   boolean $nl
+     * @param  string   $text
+     * @param  boolean  $nl
      *
      * @return  static
      */
@@ -277,8 +279,8 @@ class Console
     /**
      * err
      *
-     * @param   string  $text
-     * @param   boolean $nl
+     * @param  string   $text
+     * @param  boolean  $nl
      *
      * @return  static
      */
@@ -292,8 +294,8 @@ class Console
     /**
      * in
      *
-     * @param string $ask
-     * @param mixed  $default
+     * @param  string  $ask
+     * @param  mixed   $default
      *
      * @return  string
      */
@@ -315,7 +317,7 @@ class Console
     /**
      * mapBoolean
      *
-     * @param string $in
+     * @param  string  $in
      *
      * @return  bool
      */
@@ -337,7 +339,7 @@ class Console
     /**
      * exec
      *
-     * @param   string $command
+     * @param  string  $command
      *
      * @return  static
      */
@@ -353,7 +355,7 @@ class Console
     /**
      * parseArgv
      *
-     * @param array $argv
+     * @param  array  $argv
      *
      * @return  void
      */
@@ -362,11 +364,11 @@ class Console
         $this->executable = array_shift($argv);
         $key = null;
 
-        $out = array();
+        $out = [];
 
         for ($i = 0, $j = count($argv); $i < $j; $i++) {
             $arg = $argv[$i];
-            
+
             // --foo --bar=baz
             if (0 === strpos($arg, '--')) {
                 $eqPos = strpos($arg, '=');
@@ -423,6 +425,4 @@ class Console
     }
 }
 
-class CommandArgsException extends \RuntimeException
-{
-}
+class CommandArgsException extends \RuntimeException {}

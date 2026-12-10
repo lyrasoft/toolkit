@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Lyrasoft\Toolkit\Spreadsheet;
 
-use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use Psr\Http\Message\StreamInterface;
-use Symfony\Component\OptionsResolver\OptionsResolver;
-use Windwalker\Core\DateTime\Chronos;
 use Windwalker\Http\Helper\HeaderHelper;
 use Windwalker\Http\Output\Output;
 use Windwalker\Http\Response\AttachmentResponse;
 use Windwalker\Http\Response\Response;
 use Windwalker\Stream\Stream;
-use Windwalker\Utilities\Options\OptionsResolverTrait;
 
 /**
  * The AbstractSpreadsheetExporter class.
@@ -22,8 +18,6 @@ use Windwalker\Utilities\Options\OptionsResolverTrait;
  */
 abstract class AbstractSpreadsheetWriter
 {
-    use OptionsResolverTrait;
-
     protected array $currentRowIndex = [];
 
     protected array $maxRowIndex = [];
@@ -36,28 +30,11 @@ abstract class AbstractSpreadsheetWriter
 
     protected ?\Closure $preprocess = null;
 
-    public function __construct(array $options = [])
+    public protected(set) WriterOptions $options;
+
+    public function __construct(array|WriterOptions $options = new WriterOptions())
     {
-        $this->resolveOptions($options, [$this, 'configureOptions']);
-    }
-
-    protected function configureOptions(OptionsResolver $resolver): void
-    {
-        $resolver->define('show_header')
-            ->allowedTypes('bool')
-            ->default(true);
-
-        $resolver->define('creator')
-            ->allowedTypes('string')
-            ->default('Windwalker');
-
-        $resolver->define('title')
-            ->allowedTypes('string')
-            ->default('');
-
-        $resolver->define('description')
-            ->allowedTypes('string')
-            ->default('');
+        $this->options = WriterOptions::wrapWith($options);
     }
 
     public function setActiveSheet(int|string $indexOrName, ?\Closure $handler = null): object
@@ -79,11 +56,16 @@ abstract class AbstractSpreadsheetWriter
 
     abstract public function getActiveSheetIndex(): int;
 
+    public function getActiveSheet(): mixed
+    {
+        throw new \LogicException('Method getActiveSheet() not implemented, use getActiveSheetIndex() instead.');
+    }
+
     public function addColumn(string $alias, string $title = '', array $options = []): object
     {
         $sheetIndex = $this->getActiveSheetIndex();
 
-        $this->columnMapping[$sheetIndex][] = $alias;
+        $this->columnMapping[$sheetIndex][] = [$alias, $title];
 
         return $this->prepareColumn(
             array_key_last($this->columnMapping[$sheetIndex]) + 1,
@@ -93,9 +75,16 @@ abstract class AbstractSpreadsheetWriter
         );
     }
 
-    public function configureColumns(?callable $handler)
+    public function configureColumns(callable $handler): void
     {
         $handler($this);
+    }
+
+    public function configureDriver(callable $handler): static
+    {
+        $handler($this->getDriver());
+
+        return $this;
     }
 
     public function setColumn(string|int $col, string $alias, string $title = '', array $options = []): object
@@ -106,7 +95,7 @@ abstract class AbstractSpreadsheetWriter
             $colIndex = static::alpha2num($col);
         }
 
-        $this->columnMapping[$this->getActiveSheetIndex()][$colIndex - 1] = $alias;
+        $this->columnMapping[$this->getActiveSheetIndex()][$colIndex - 1] = [$alias, $title];
 
         return $this->prepareColumn(
             $colIndex,
@@ -125,7 +114,10 @@ abstract class AbstractSpreadsheetWriter
 
     public function getColumnIndexByAlias(string $alias): int
     {
-        $index = array_search($alias, $this->columnMapping[$this->getActiveSheetIndex()], true);
+        $index = array_find_key(
+            $this->columnMapping[$this->getActiveSheetIndex()],
+            fn($col) => $col[0] === $alias
+        );
 
         if ($index === false) {
             throw new \OutOfBoundsException('Column alias: ' . $alias . ' not found.');
@@ -138,7 +130,7 @@ abstract class AbstractSpreadsheetWriter
      * @param  int            $row
      * @param  callable|null  $handler
      *
-     * @return object
+     * @return  object
      */
     public function useRow(int $row, ?callable $handler = null): object
     {
@@ -166,9 +158,49 @@ abstract class AbstractSpreadsheetWriter
         );
     }
 
+    public function addEmptyRows(int $num = 1): object
+    {
+        $sheetIndex = $this->getActiveSheetIndex();
+
+        foreach (range(1, $num) as $n) {
+            $this->useRow(
+                $this->maxRowIndex[$sheetIndex] + 1,
+            );
+        }
+
+        return $this;
+    }
+
+    public function addHeaderRow(?int $to = null): object
+    {
+        $handler = function (AbstractSpreadsheetWriter $row) {
+            $sheetIndex = $this->getActiveSheetIndex();
+
+            foreach ($this->columnMapping[$sheetIndex] as $colIndex => [$alias, $title]) {
+                $row->setRowCell($alias, $title);
+            }
+        };
+
+        if ($to === null) {
+            return $this->addRow($handler);
+        }
+
+        return $this->useRow($to, $handler);
+    }
+
+    public function freezePane(string $coordinate): mixed
+    {
+        throw new \LogicException('Method freezePane() not implemented.');
+    }
+
+    public function unfreezePane(): mixed
+    {
+        throw new \LogicException('Method unfreezePane() not implemented.');
+    }
+
     protected function getTargetRowIndex(int $index): int
     {
-        $showHeader = $this->options['show_header'];
+        $showHeader = $this->options->showHeader;
 
         if ($showHeader) {
             ++$index;
@@ -180,7 +212,7 @@ abstract class AbstractSpreadsheetWriter
     abstract protected function getRowObject(int $rowIndex): object;
 
     /**
-     * @return int
+     * @return  int
      */
     public function getCurrentRowIndex(): int
     {
@@ -265,7 +297,7 @@ abstract class AbstractSpreadsheetWriter
     abstract protected function defaultCreateDriver(): object;
 
     /**
-     * @return \Closure
+     * @return  \Closure
      */
     public function getCreateDriverHandler(): \Closure
     {
@@ -285,7 +317,7 @@ abstract class AbstractSpreadsheetWriter
     }
 
     /**
-     * @return \Closure|null
+     * @return  \Closure|null
      */
     public function getPreprocessHandler(): ?\Closure
     {
@@ -377,7 +409,7 @@ abstract class AbstractSpreadsheetWriter
         // Redirect output to a client’s web browser (Xlsx)
         $response = HeaderHelper::prepareAttachmentHeaders(new Response(), $filename);
 
-        (new Output())->sendHeaders($response);
+        new Output()->sendHeaders($response);
 
         $this->save('php://output', $format);
         die;
@@ -395,11 +427,11 @@ abstract class AbstractSpreadsheetWriter
     {
         $ext = strtolower($format);
 
-        if ($this->getOption('title')) {
-            return $this->getOption('title') . '.' . $ext;
+        if ($this->options->title) {
+            return $this->options->title . '.' . $ext;
         }
 
-        return 'Export-' . Chronos::now('Y-m-d-H-i-s') . '.' . $ext;
+        return 'Export-' . \Windwalker\chronos()->format('Y-m-d-H-i-s') . '.' . $ext;
     }
 
     /**

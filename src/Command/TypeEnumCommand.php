@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace Lyrasoft\Toolkit\Command;
 
-use Stecman\Component\Symfony\Console\BashCompletion\Completion\CompletionAwareInterface;
-use Stecman\Component\Symfony\Console\BashCompletion\CompletionContext;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 use Windwalker\Console\CommandInterface;
 use Windwalker\Console\CommandWrapper;
+use Windwalker\Console\CompletionContext;
+use Windwalker\Console\CompletionHandlerInterface;
 use Windwalker\Console\IOInterface;
 use Windwalker\Core\Command\CommandPackageResolveTrait;
 use Windwalker\Core\Console\ConsoleApplication;
 use Windwalker\Core\Database\Command\CommandDatabaseTrait;
 use Windwalker\Core\Utilities\ClassFinder;
-use Windwalker\Data\Collection;
 use Windwalker\DI\Attributes\Autowire;
 use Windwalker\Filesystem\FileObject;
 use Windwalker\Filesystem\Path;
@@ -25,13 +24,14 @@ use Windwalker\Utilities\StrNormalize;
 
 use function Windwalker\collect;
 use function Windwalker\fs;
+use function Windwalker\piping;
 
 use const Windwalker\Stream\READ_WRITE_CREATE_FROM_BEGIN;
 
 #[CommandWrapper(
     description: 'Generate typescript enum file.'
 )]
-class TypeEnumCommand implements CommandInterface, CompletionAwareInterface
+class TypeEnumCommand implements CommandInterface, CompletionHandlerInterface
 {
     use CommandPackageResolveTrait;
     use CommandDatabaseTrait;
@@ -39,10 +39,10 @@ class TypeEnumCommand implements CommandInterface, CompletionAwareInterface
     protected IOInterface $io;
 
     public function __construct(
-        #[Autowire] protected ClassFinder $classFinder,
+        #[Autowire]
+        protected ClassFinder $classFinder,
         protected ConsoleApplication $app,
-    ) {
-    }
+    ) {}
 
     /**
      * configure
@@ -85,6 +85,24 @@ class TypeEnumCommand implements CommandInterface, CompletionAwareInterface
             InputOption::VALUE_NONE,
             'Do not add export line to index.d.ts file.'
         );
+
+        $command->addOption(
+            'prefix',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'The namespace prefix.'
+        );
+    }
+
+    protected static function getDefaultDest(): string
+    {
+        $dest = env('TOOLKIT_TYPE_GEN_DEST');
+
+        if ($dest) {
+            return $dest . '/enum';
+        }
+
+        return WINDWALKER_RESOURCES . '/assets/src/enum';
     }
 
     /**
@@ -92,18 +110,23 @@ class TypeEnumCommand implements CommandInterface, CompletionAwareInterface
      *
      * @param  IOInterface  $io
      *
-     * @return  int Return 0 is success, 1-255 is failure.
+     * @return  int  Return 0 is success, 1-255 is failure.
      */
     public function execute(IOInterface $io): int
     {
         $this->io = $io;
 
         $ns = $io->getArgument('ns');
-        $dest = $io->getArgument('dest') ?: WINDWALKER_RESOURCES . '/assets/src/enum';
+        $dest = $io->getArgument('dest') ?: static::getDefaultDest();
         $dest = fs(Path::realpath($dest));
 
+        $prefix = piping($io->getOption('prefix') ?: 'App\\Enum\\')
+            ->pipe(fn($v) => str_replace('/', '\\', $v))
+            ->pipe(fn($v) => Str::ensureRight($v, '\\'))
+            ->value;
+
         if ($ns === '*') {
-            $baseNs = $this->getPackageNamespace($io, 'Enum') ?? 'App\\Enum\\';
+            $baseNs = $this->getPackageNamespace($io, 'Enum') ?? $prefix;
 
             $ns = $baseNs . '\\*';
         }
@@ -118,7 +141,7 @@ class TypeEnumCommand implements CommandInterface, CompletionAwareInterface
         }
 
         if (!class_exists($ns)) {
-            $baseNs = $this->getPackageNamespace($io, 'Enum') ?? 'App\\Enum\\';
+            $baseNs = $this->getPackageNamespace($io, 'Enum') ?? $prefix;
             $ns = $baseNs . $ns;
         }
 
@@ -216,18 +239,34 @@ TS;
         $indexStream->close();
     }
 
-    public function completeOptionValues($optionName, CompletionContext $context)
+    public function handleCompletions(CompletionContext $context): ?array
     {
-    }
+        if ($context->isArgument() && $context->name === 'ns') {
+            $package = $this->getPackage($context->io);
 
-    public function completeArgumentValues($argumentName, CompletionContext $context)
-    {
-        if ($argumentName === 'ns') {
-            $classes = iterator_to_array($this->classFinder->findClasses('App\\Enum\\'));
+            $prefix = 'App\\Enum\\';
+
+            if ($package) {
+                $prefix = $package::namespace() . '\\Enum\\';
+            }
+
+            $prefixCustom = $context->getOption('prefix');
+
+            if ($prefixCustom) {
+                $prefix = Str::ensureRight(str_replace('/', '\\', $prefixCustom), '\\');
+            }
+
+            $classes = iterator_to_array($this->classFinder->findClasses($prefix));
 
             return collect($classes)
-                ->map(fn(string $className) => (string) Collection::explode('\\', $className)->pop())
+                ->map(fn(string $className) => Str::removeLeft($className, $prefix))
                 ->dump();
+        }
+
+        if ($context->isOption() && $context->name === 'pkg') {
+            $packages = $this->packageRegistry->getPackageNames();
+
+            return array_keys($packages);
         }
 
         return null;

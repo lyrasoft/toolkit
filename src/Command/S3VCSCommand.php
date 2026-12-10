@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Lyrasoft\Toolkit\Command;
 
-use Stecman\Component\Symfony\Console\BashCompletion\Completion\CompletionAwareInterface;
-use Stecman\Component\Symfony\Console\BashCompletion\CompletionContext;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Unicorn\Storage\Adapter\S3Storage;
 use Unicorn\Storage\StorageManager;
 use Windwalker\Console\CommandInterface;
 use Windwalker\Console\CommandWrapper;
+use Windwalker\Console\CompletionContext;
+use Windwalker\Console\CompletionHandlerInterface;
 use Windwalker\Console\Input\InputOption;
 use Windwalker\Console\IOInterface;
 use Windwalker\Core\Application\ApplicationInterface;
@@ -19,7 +19,7 @@ use Windwalker\Core\Application\ApplicationInterface;
 #[CommandWrapper(
     description: 'Control S3 Versioning Control System (VCS).',
 )]
-class S3VCSCommand implements CommandInterface, CompletionAwareInterface
+class S3VCSCommand implements CommandInterface, CompletionHandlerInterface
 {
     public const string STATUS_ENABLE = 'enable';
     public const string STATUS_DISABLE = 'disable';
@@ -30,9 +30,7 @@ class S3VCSCommand implements CommandInterface, CompletionAwareInterface
         self::STATUS_VIEW,
     ];
 
-    public function __construct(protected ApplicationInterface $app, protected StorageManager $storageManager)
-    {
-    }
+    public function __construct(protected ApplicationInterface $app, protected StorageManager $storageManager) {}
 
     public function configure(Command $command): void
     {
@@ -96,8 +94,8 @@ class S3VCSCommand implements CommandInterface, CompletionAwareInterface
 
             $currentStatus = $result['Status'] ?? 'Disabled';
             $statusColored = $currentStatus === 'Enabled'
-                ? "<info>ENABLED</info>"
-                : "<comment>DISABLED</comment>";
+                ? '<info>ENABLED</info>'
+                : '<comment>DISABLED</comment>';
 
             $io->writeln("S3 VCS is currently $statusColored on bucket <info>$bucket</info>.");
             $io->writeln("- Endpoint: <info>{$client->getEndpoint()}</info>.");
@@ -116,8 +114,8 @@ class S3VCSCommand implements CommandInterface, CompletionAwareInterface
         );
 
         $statusColored = $status === self::STATUS_ENABLE
-            ? "<info>ENABLED</info>"
-            : "<comment>DISABLED</comment>";
+            ? '<info>ENABLED</info>'
+            : '<comment>DISABLED</comment>';
 
         $io->writeln("<info>[OK]</info> S3 VCS $statusColored applied to bucket <info>$bucket</info>.");
         $io->writeln("- Endpoint: <info>{$client->getEndpoint()}</info>.");
@@ -126,19 +124,9 @@ class S3VCSCommand implements CommandInterface, CompletionAwareInterface
         return 0;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function completeOptionValues($optionName, CompletionContext $context)
+    public function handleCompletions(CompletionContext $context): ?array
     {
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function completeArgumentValues($argumentName, CompletionContext $context)
-    {
-        if ($argumentName === 'status') {
+        if ($context->isArgument() && $context->name === 'status') {
             return self::STATUSES;
         }
 

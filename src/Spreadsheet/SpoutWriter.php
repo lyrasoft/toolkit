@@ -9,10 +9,10 @@ use MyCLabs\Enum\Enum;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\AbstractWriterMultiSheets;
-use Symfony\Component\OptionsResolver\OptionsResolver;
 use OpenSpout\Writer;
 use Windwalker\Http\Response\AttachmentResponse;
 use Windwalker\Utilities\Arr;
+
 use function Windwalker\value;
 
 /**
@@ -20,21 +20,21 @@ use function Windwalker\value;
  *
  * @extends AbstractSpreadsheetWriter<Writer\AbstractWriter>
  *
- * @method Writer\AbstractWriter getDriver()
- * @method ColumnStyle addColumn(string $alias, string $title = '', array $options = [])
- * @method ColumnStyle setColumn(string|int $col, string $alias, string $title = '', array $options = [])
- * @method Row addRow(?callable $handler = null)
- * @method Cell setRowCell(string $alias, mixed $value, ?string $format = null)
+ * @method  Writer\AbstractWriter  getDriver()
+ * @method  ColumnStyle            addColumn(string $alias, string $title = '', array $options = [])
+ * @method  ColumnStyle            setColumn(string|int $col, string $alias, string $title = '', array $options = [])
+ * @method  Row                    addRow(?callable $handler = null)
+ * @method  Cell                   setRowCell(string $alias, mixed $value, ?string $format = null)
  */
 class SpoutWriter extends AbstractSpreadsheetWriter
 {
     /**
-     * @var array<array{ title: string, alias: string, index: int, width: int }>
+     * @var  array<array{ title: string, alias: string, index: int, width: int }>
      */
     protected array $columnItems = [];
 
     /**
-     * @var Row[]
+     * @var  Row[]
      */
     protected array $rows = [];
 
@@ -47,23 +47,9 @@ class SpoutWriter extends AbstractSpreadsheetWriter
         $this->prepareSheetInfo(0);
     }
 
-    protected function configureOptions(OptionsResolver $resolver): void
-    {
-        parent::configureOptions($resolver);
-
-        $resolver->define('format')
-            ->allowedTypes('string')
-            ->allowedValues(
-                'csv',
-                'xlsx',
-                'ods'
-            )
-            ->default('xlsx');
-    }
-
     public function useFormat(string $format): static
     {
-        $this->setOption('format', $format);
+        $this->options->format = $format;
 
         return $this;
     }
@@ -78,7 +64,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
             if (is_string($indexOrName)) {
                 $currentSheet = Arr::findFirst(
                     $sheets,
-                    fn (Writer\Common\Entity\Sheet $sheet) => $sheet->getName() === $indexOrName
+                    fn(Writer\Common\Entity\Sheet $sheet) => $sheet->getName() === $indexOrName
                 );
 
                 if ($currentSheet) {
@@ -112,7 +98,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
         return 0;
     }
 
-    public function configureColumns(?callable $handler): void
+    public function configureColumns(callable $handler): void
     {
         if ($this->driver) {
             throw new \LogicException(
@@ -124,8 +110,6 @@ class SpoutWriter extends AbstractSpreadsheetWriter
         $this->writerOptions = $this->getWriterOptions();
 
         parent::configureColumns($handler);
-
-
 
         $this->columnItems = [];
     }
@@ -194,7 +178,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
 
     protected function defaultCreateDriver(): object
     {
-        $format = $this->getOption('format');
+        $format = $this->options->format;
 
         $options = $this->writerOptions ??= $this->getWriterOptions();
 
@@ -221,7 +205,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
     public function download(?string $filename = null, string $format = ''): void
     {
         $filename ??= $this->prepareDownloadFilename(
-            (string) $this->getOption('format')
+            $this->options->format
         );
 
         $this->getDriver()->openToBrowser($filename);
@@ -236,7 +220,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
         $driver = $this->getDriver();
 
         if ($file === 'php://output') {
-            $filename = $this->prepareDownloadFilename((string) $this->getOption('format'));
+            $filename = $this->prepareDownloadFilename($this->options->format);
             $driver->openToBrowser($filename);
             return;
         }
@@ -290,7 +274,7 @@ class SpoutWriter extends AbstractSpreadsheetWriter
 
     protected function getWriterOptions(): Writer\Common\AbstractOptions
     {
-        return match ($this->getOption('format')) {
+        return match ($this->options->format) {
             'xlsx' => new Writer\XLSX\Options(),
             'csv' => new Writer\CSV\Options(),
             'ods' => new Writer\ODS\Options(),

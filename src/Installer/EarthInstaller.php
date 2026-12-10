@@ -39,9 +39,15 @@ class EarthInstaller
             return;
         }
 
-        $io->write('');
-        $io->write('Provide FontAwesome Pro Token (leave empty to use ${FA_TOKEN}, use [N] to ignore).');
-        $token = trim((string) $io->ask('[Token]: '));
+        $token = $_SERVER['EARTH_FA_TOKEN'] ?? $_ENV['EARTH_FA_TOKEN'] ?? getenv('EARTH_FA_TOKEN');
+
+        if ($token === false || $token === null || $token === '') {
+            $io->write('');
+            $io->write('Provide FontAwesome Pro Token (leave empty to use ${FA_TOKEN}, use [N] to ignore).');
+            $token = $io->ask('[Token]: ', '');
+        }
+
+        $token = trim((string) $token);
 
         if (strtoupper($token) === 'N') {
             return;

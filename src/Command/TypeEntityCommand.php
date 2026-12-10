@@ -4,24 +4,22 @@ declare(strict_types=1);
 
 namespace Lyrasoft\Toolkit\Command;
 
-use Stecman\Component\Symfony\Console\BashCompletion\Completion\CompletionAwareInterface;
-use Stecman\Component\Symfony\Console\BashCompletion\CompletionContext;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 use Windwalker\Console\CommandInterface;
 use Windwalker\Console\CommandWrapper;
+use Windwalker\Console\CompletionContext;
+use Windwalker\Console\CompletionHandlerInterface;
 use Windwalker\Console\IOInterface;
 use Windwalker\Core\Command\CommandPackageResolveTrait;
 use Windwalker\Core\Console\ConsoleApplication;
 use Windwalker\Core\Database\Command\CommandDatabaseTrait;
-use Windwalker\Core\Generator\Builder\EntityMemberBuilder;
 use Windwalker\Core\Utilities\ClassFinder;
 use Windwalker\Data\Collection;
 use Windwalker\Database\Schema\Ddl\Column;
 use Windwalker\DI\Attributes\Autowire;
 use Windwalker\Filesystem\FileObject;
-use Windwalker\Filesystem\Filesystem;
 use Windwalker\Filesystem\Path;
 use Windwalker\ORM\ORM;
 use Windwalker\Utilities\Str;
@@ -35,7 +33,7 @@ use const Windwalker\Stream\READ_WRITE_CREATE_FROM_BEGIN;
 #[CommandWrapper(
     description: 'Generate entity.ts file.'
 )]
-class TypeEntityCommand implements CommandInterface, CompletionAwareInterface
+class TypeEntityCommand implements CommandInterface, CompletionHandlerInterface
 {
     use CommandPackageResolveTrait;
     use CommandDatabaseTrait;
@@ -43,11 +41,11 @@ class TypeEntityCommand implements CommandInterface, CompletionAwareInterface
     protected IOInterface $io;
 
     public function __construct(
-        #[Autowire] protected ClassFinder $classFinder,
+        #[Autowire]
+        protected ClassFinder $classFinder,
         protected ConsoleApplication $app,
         protected ORM $orm,
-    ) {
-    }
+    ) {}
 
     /**
      * configure
@@ -99,18 +97,18 @@ class TypeEntityCommand implements CommandInterface, CompletionAwareInterface
      *
      * @param  IOInterface  $io
      *
-     * @return  int Return 0 is success, 1-255 is failure.
+     * @return  int  Return 0 is success, 1-255 is failure.
      */
     public function execute(IOInterface $io): int
     {
         $this->io = $io;
 
         $ns = $io->getArgument('ns');
-        $dest = $io->getArgument('dest') ?: WINDWALKER_RESOURCES . '/assets/src/types/entity';
+        $dest = $io->getArgument('dest') ?: static::getDefaultDest();
         $dest = fs(Path::realpath($dest));
 
         if ($ns === '*') {
-            $baseNs = $this->getPackageNamespace($io, 'Entity') ?? 'App\\Entity\\';
+            $baseNs = $this->getBasePrefix($io);
 
             $ns = $baseNs . '\\*';
         }
@@ -125,7 +123,7 @@ class TypeEntityCommand implements CommandInterface, CompletionAwareInterface
         }
 
         if (!class_exists($ns)) {
-            $baseNs = $this->getPackageNamespace($io, 'Entity') ?? 'App\\Entity\\';
+            $baseNs = $this->getBasePrefix($io);
             $ns = $baseNs . $ns;
         }
 
@@ -141,6 +139,17 @@ class TypeEntityCommand implements CommandInterface, CompletionAwareInterface
         $this->handleClasses($classes, $dest);
 
         return 0;
+    }
+
+    protected static function getDefaultDest(): string
+    {
+        $dest = env('TOOLKIT_TYPE_GEN_DEST');
+
+        if ($dest) {
+            return $dest . '/types/entity';
+        }
+
+        return WINDWALKER_RESOURCES . '/assets/src/types/entity';
     }
 
     protected function handleClasses(iterable $classes, FileObject $dest): void
@@ -274,20 +283,29 @@ TS;
         return compact('name', 'types');
     }
 
-    public function completeOptionValues($optionName, CompletionContext $context)
+    public function handleCompletions(CompletionContext $context): ?array
     {
-    }
-
-    public function completeArgumentValues($argumentName, CompletionContext $context)
-    {
-        if ($argumentName === 'ns') {
-            $classes = iterator_to_array($this->classFinder->findClasses('App\\Entity\\'));
+        if ($context->isArgument() && $context->name === 'ns') {
+            $classes = iterator_to_array(
+                $this->classFinder->findClasses($this->getBasePrefix($context->io))
+            );
 
             return collect($classes)
                 ->map(fn(string $className) => (string) Collection::explode('\\', $className)->pop())
                 ->dump();
         }
 
+        if ($context->isOption() && $context->name === 'pkg') {
+            $packages = $this->packageRegistry->getPackageNames();
+
+            return array_keys($packages);
+        }
+
         return null;
+    }
+
+    public function getBasePrefix(IOInterface $io): string
+    {
+        return $this->getPackageNamespace($io, 'Entity') ?: 'App\\Entity\\';
     }
 }

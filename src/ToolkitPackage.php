@@ -11,6 +11,7 @@ use Lyrasoft\Toolkit\Command\LangExtractCommand;
 use Lyrasoft\Toolkit\Command\LangImportCommand;
 use Lyrasoft\Toolkit\Command\SeederRenameCommand;
 use Lyrasoft\Toolkit\Command\S3VCSCommand;
+use Lyrasoft\Toolkit\Command\TypeDataCommand;
 use Lyrasoft\Toolkit\Command\TypeEntityCommand;
 use Lyrasoft\Toolkit\Command\TypeEnumCommand;
 use Windwalker\Core\Application\AppClient;
@@ -26,9 +27,7 @@ use Windwalker\DI\ServiceProviderInterface;
  */
 class ToolkitPackage extends AbstractPackage implements ServiceProviderInterface
 {
-    public function __construct(protected ApplicationInterface $app)
-    {
-    }
+    public function __construct(protected ApplicationInterface $app) {}
 
     public function install(PackageInstaller $installer): void
     {
@@ -52,6 +51,7 @@ class ToolkitPackage extends AbstractPackage implements ServiceProviderInterface
                     'lang:import' => LangImportCommand::class,
                     'type:entity' => TypeEntityCommand::class,
                     'type:enum' => TypeEnumCommand::class,
+                    'type:data' => TypeDataCommand::class,
                     's3:vcs' => S3VCSCommand::class,
 
                     'seed:rename' => SeederRenameCommand::class,
@@ -61,6 +61,6 @@ class ToolkitPackage extends AbstractPackage implements ServiceProviderInterface
         }
 
         $container->getAttributesResolver()
-            ->registerAttribute(LoginRequireApi::class, AttributeType::METHODS);
+            ->registerAttribute(LoginRequireApi::class, AttributeType::CALLABLE);
     }
 }

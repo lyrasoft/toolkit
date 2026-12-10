@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 // phpcs:disable
 
 use Asika\SimpleConsole\Console;
@@ -116,4 +118,4 @@ HELP;
     }
 }
 
-exit((new Build())->execute());
+exit(new Build()->execute());

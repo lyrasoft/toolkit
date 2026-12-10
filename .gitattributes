@@ -1,0 +1,13 @@
+/assets export-ignore
+/tests export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/.travis.yml export-ignore
+/.github export-ignore
+/package.json export-ignore
+/phpunit.travis.xml export-ignore
+/phpunit.xml.dist export-ignore
+/.githooks export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/bin/autoload.app.php export-ignore
+/bin/cs-fixer.php export-ignore

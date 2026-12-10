@@ -13,6 +13,8 @@ use Windwalker\Utilities\TypeCast;
  * The DataTransferObject class.
  *
  * @template T
+ *
+ * @deprecated  Use custom Record object to replace this.
  */
 abstract class AbstractDTO implements \JsonSerializable, DumpableInterface
 {
@@ -56,7 +58,7 @@ abstract class AbstractDTO implements \JsonSerializable, DumpableInterface
     abstract protected function configure(object $data): void;
 
     /**
-     * @return object|T
+     * @return  object|T
      */
     public function getData(): object
     {

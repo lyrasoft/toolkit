@@ -34,14 +34,32 @@ class BaseConvert
         $this->setOffset(0);
     }
 
+    public static function encodeString(string $str, string $seed = self::BASE36): string
+    {
+        if ($str === '') {
+            return '';
+        }
+
+        return static::encode(BigInteger::fromBytes($str, false), $seed);
+    }
+
+    public static function decodeString(string $str, string $seed = self::BASE36): string
+    {
+        if ($str === '') {
+            return '';
+        }
+
+        return static::decode($str, $seed)->toBytes(false);
+    }
+
     public static function encode(BigNumber|int|string $rawNumber, string $seed = self::BASE36): string
     {
-        return (new static($seed))->from10($rawNumber);
+        return new static($seed)->from10($rawNumber);
     }
 
     public static function decode(string $number, string $seed = self::BASE36): BigInteger
     {
-        return (new static($seed))->to10($number);
+        return new static($seed)->to10($number);
     }
 
     public function from10(BigNumber|int|string $rawNumber): string
@@ -49,25 +67,24 @@ class BaseConvert
         $from = BigInteger::of($rawNumber);
         $from = $from->plus($this->getOffset());
 
+        if ($from->isNegative()) {
+            throw new \UnderflowException(
+                'Cannot encode negative numbers.'
+            );
+        }
+
         $length = strlen($this->seed);
-        $r = $from->mod($length)->toInt();
+        $r = $from->mod($length)->toString();
         $res = $this->seed[$r];
-        $q = $from->dividedBy($length, static::getRoundingFloor());
+        $q = $from->dividedBy($length, RoundingMode::Floor);
 
         while (!$q->isEqualTo(0)) {
-            $r = $q->mod($length)->toInt();
-            $q = $q->dividedBy($length, static::getRoundingFloor());
+            $r = $q->mod($length)->toString();
+            $q = $q->dividedBy($length, RoundingMode::Floor);
             $res = $this->seed[$r] . $res;
         }
 
         return $res;
-    }
-
-    protected static function getRoundingFloor(): RoundingMode
-    {
-        return defined(RoundingMode::class . '::Floor')
-            ? RoundingMode::Floor
-            : RoundingMode::FLOOR;
     }
 
     public function to10(string $number): BigInteger
@@ -114,7 +131,7 @@ class BaseConvert
     }
 
     /**
-     * @return string
+     * @return  string
      */
     public function getSeed(): string
     {
@@ -143,7 +160,7 @@ class BaseConvert
     }
 
     /**
-     * @return BigInteger
+     * @return  BigInteger
      */
     public function getOffset(): BigInteger
     {
